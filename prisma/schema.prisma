@@ -1,0 +1,417 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Enums ────────────────────────────────────────────────────
+
+enum InvoiceStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  POSTED
+}
+
+enum InvoiceCurrency {
+  CRC
+  USD
+  EUR
+  MXN
+}
+
+enum SourceSystem {
+  MANUAL
+  OCR
+  ODOO
+  CARD_IMPORT
+}
+
+enum AssignmentSource {
+  MANUAL
+  OCR_SUGGESTED
+  RULE_BASED
+  USER_CONFIRMED
+}
+
+enum OcrStatus {
+  PROCESSING
+  COMPLETED
+  FAILED
+  CONFIRMED
+}
+
+enum CardMovementStatus {
+  UNMATCHED
+  MATCHED
+  CONFIRMED
+  EXCLUDED
+  MANUAL
+}
+
+enum MatchType {
+  EXACT
+  PROBABLE
+  DOUBTFUL
+  NO_MATCH
+}
+
+enum MatchStatus {
+  SUGGESTED
+  CONFIRMED
+  REJECTED
+  MANUAL
+}
+
+// ── Master Tables ────────────────────────────────────────────
+
+model Company {
+  id         String   @id @default(uuid())
+  name       String   @db.VarChar(200)
+  taxId      String   @unique @db.VarChar(50)
+  currency   String   @default("CRC") @db.VarChar(10)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  users         User[]
+  suppliers     Supplier[]
+  vendors       Vendor[]
+  businessLines BusinessLine[]
+  projects      Project[]
+  zones         Zone[]
+  invoices      Invoice[]
+  cardBatches   CardImportBatch[]
+  ocrExtractions OcrExtraction[]
+  odooSyncLogs  OdooSyncLog[]
+
+  @@map("companies")
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique @db.VarChar(50)
+  description String?
+  permissions Json     @default("{}")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  users User[]
+
+  @@map("roles")
+}
+
+model User {
+  id           String    @id @default(uuid())
+  companyId    String
+  roleId       String
+  name         String    @db.VarChar(150)
+  email        String    @unique @db.VarChar(150)
+  passwordHash String    @db.VarChar(255)
+  isActive     Boolean   @default(true)
+  lastLogin    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  company  Company @relation(fields: [companyId], references: [id])
+  role     Role    @relation(fields: [roleId], references: [id])
+
+  createdInvoices  Invoice[]      @relation("CreatedBy")
+  approvedInvoices Invoice[]      @relation("ApprovedBy")
+  auditLogs        InvoiceAudit[]
+  ocrExtractions   OcrExtraction[]
+  odooSyncLogs     OdooSyncLog[]
+  confirmedMatches ReconciliationMatch[]
+  cardBatchUploads CardImportBatch[]
+
+  @@map("users")
+}
+
+model Supplier {
+  id           String   @id @default(uuid())
+  companyId    String
+  code         String?  @db.VarChar(30)
+  name         String   @db.VarChar(200)
+  taxId        String?  @db.VarChar(50)
+  email        String?  @db.VarChar(150)
+  paymentTerms Int      @default(30)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  company  Company   @relation(fields: [companyId], references: [id])
+  invoices Invoice[]
+
+  @@map("suppliers")
+}
+
+model Vendor {
+  id        String   @id @default(uuid())
+  companyId String
+  code      String?  @db.VarChar(30)
+  name      String   @db.VarChar(150)
+  email     String?  @db.VarChar(150)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  company       Company              @relation(fields: [companyId], references: [id])
+  distributions InvoiceDistribution[]
+  matches       ReconciliationMatch[]
+
+  @@map("vendors")
+}
+
+model BusinessLine {
+  id          String   @id @default(uuid())
+  companyId   String
+  code        String?  @db.VarChar(30)
+  name        String   @db.VarChar(150)
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  company       Company              @relation(fields: [companyId], references: [id])
+  distributions InvoiceDistribution[]
+  matches       ReconciliationMatch[]
+
+  @@map("business_lines")
+}
+
+model Project {
+  id          String    @id @default(uuid())
+  companyId   String
+  code        String?   @db.VarChar(30)
+  name        String    @db.VarChar(150)
+  description String?
+  startDate   DateTime? @db.Date
+  endDate     DateTime? @db.Date
+  budget      Decimal?  @db.Decimal(18, 2)
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+
+  company       Company              @relation(fields: [companyId], references: [id])
+  distributions InvoiceDistribution[]
+  matches       ReconciliationMatch[]
+
+  @@map("projects")
+}
+
+model Zone {
+  id          String   @id @default(uuid())
+  companyId   String
+  code        String?  @db.VarChar(30)
+  name        String   @db.VarChar(150)
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  company       Company              @relation(fields: [companyId], references: [id])
+  distributions InvoiceDistribution[]
+  matches       ReconciliationMatch[]
+
+  @@map("zones")
+}
+
+// ── Core Invoice ─────────────────────────────────────────────
+
+model Invoice {
+  id              String          @id @default(uuid())
+  companyId       String
+  invoiceNumber   String          @db.VarChar(100)
+  supplierId      String
+  invoiceDate     DateTime        @db.Date
+  dueDate         DateTime?       @db.Date
+  currency        InvoiceCurrency @default(CRC)
+  exchangeRate    Decimal         @default(1.0000) @db.Decimal(10, 4)
+  subtotal        Decimal         @db.Decimal(18, 2)
+  taxAmount       Decimal         @default(0) @db.Decimal(18, 2)
+  total           Decimal         @db.Decimal(18, 2)
+  status          InvoiceStatus   @default(DRAFT)
+  sourceSystem    SourceSystem    @default(MANUAL)
+  externalRef     String?         @db.VarChar(200)
+  externalData    Json?
+  comments        String?
+  rejectionReason String?
+  fileUrl         String?         @db.VarChar(500)
+  fileType        String?         @db.VarChar(20)
+  createdById     String
+  approvedById    String?
+  approvedAt      DateTime?
+  postedAt        DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  company      Company               @relation(fields: [companyId], references: [id])
+  supplier     Supplier              @relation(fields: [supplierId], references: [id])
+  createdBy    User                  @relation("CreatedBy", fields: [createdById], references: [id])
+  approvedBy   User?                 @relation("ApprovedBy", fields: [approvedById], references: [id])
+  distributions InvoiceDistribution[]
+  auditLogs    InvoiceAudit[]
+  matches      ReconciliationMatch[]
+
+  @@unique([companyId, supplierId, invoiceNumber])
+  @@map("invoices")
+}
+
+model InvoiceDistribution {
+  id               String           @id @default(uuid())
+  invoiceId        String
+  vendorId         String?
+  businessLineId   String?
+  projectId        String?
+  zoneId           String?
+  percentage       Decimal          @db.Decimal(7, 4)
+  amount           Decimal          @db.Decimal(18, 2)
+  amountUsd        Decimal          @db.Decimal(18, 2)
+  assignmentSource AssignmentSource @default(MANUAL)
+  confidenceScore  Decimal?         @db.Decimal(5, 4)
+  notes            String?
+  createdAt        DateTime         @default(now())
+
+  invoice      Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  vendor       Vendor?       @relation(fields: [vendorId], references: [id])
+  businessLine BusinessLine? @relation(fields: [businessLineId], references: [id])
+  project      Project?      @relation(fields: [projectId], references: [id])
+  zone         Zone?         @relation(fields: [zoneId], references: [id])
+
+  @@map("invoice_distributions")
+}
+
+model InvoiceAudit {
+  id        String   @id @default(uuid())
+  invoiceId String
+  userId    String
+  action    String   @db.VarChar(50)
+  fieldName String?  @db.VarChar(100)
+  oldValue  String?
+  newValue  String?
+  oldData   Json?
+  newData   Json?
+  ipAddress String?  @db.VarChar(45)
+  createdAt DateTime @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@map("invoice_audit")
+}
+
+// ── OCR ──────────────────────────────────────────────────────
+
+model OcrExtraction {
+  id                  String    @id @default(uuid())
+  companyId           String
+  fileType            String    @db.VarChar(10)
+  status              OcrStatus @default(PROCESSING)
+  rawResponse         Json?
+  extractedData       Json      @default("{}")
+  suggestedDimensions Json      @default("{}")
+  confirmedInvoiceId  String?
+  processingMs        Int?
+  ocrEngine           String?   @db.VarChar(50)
+  createdById         String
+  createdAt           DateTime  @default(now())
+
+  company   Company @relation(fields: [companyId], references: [id])
+  createdBy User    @relation(fields: [createdById], references: [id])
+
+  @@map("ocr_extractions")
+}
+
+// ── Odoo Integration ─────────────────────────────────────────
+
+model OdooSyncLog {
+  id              String   @id @default(uuid())
+  companyId       String
+  syncType        String   @db.VarChar(20)
+  odooInvoiceId   Int
+  odooName        String?  @db.VarChar(100)
+  payloadSnapshot Json
+  localInvoiceId  String?
+  status          String   @default("PENDING") @db.VarChar(20)
+  errorDetail     String?
+  syncedAt        DateTime @default(now())
+  syncedById      String?
+
+  company    Company @relation(fields: [companyId], references: [id])
+  syncedBy   User?   @relation(fields: [syncedById], references: [id])
+
+  @@unique([companyId, odooInvoiceId], name: "uq_odoo_invoice_per_company")
+  @@map("odoo_sync_logs")
+}
+
+// ── Card Reconciliation ──────────────────────────────────────
+
+model CardImportBatch {
+  id            String   @id @default(uuid())
+  companyId     String
+  fileName      String   @db.VarChar(300)
+  totalRows     Int?
+  matchedRows   Int      @default(0)
+  confirmedRows Int      @default(0)
+  status        String   @default("PROCESSING") @db.VarChar(20)
+  uploadedById  String
+  createdAt     DateTime @default(now())
+
+  company    Company        @relation(fields: [companyId], references: [id])
+  uploadedBy User           @relation(fields: [uploadedById], references: [id])
+  movements  CardMovement[]
+
+  @@map("card_import_batches")
+}
+
+model CardMovement {
+  id              String             @id @default(uuid())
+  batchId         String
+  cardLast4       String?            @db.VarChar(4)
+  cardholderName  String?            @db.VarChar(150)
+  transactionDate DateTime           @db.Date
+  postingDate     DateTime?          @db.Date
+  merchantName    String             @db.VarChar(200)
+  amount          Decimal            @db.Decimal(18, 2)
+  currency        String             @default("CRC") @db.VarChar(10)
+  reference       String?            @db.VarChar(100)
+  category        String?            @db.VarChar(100)
+  status          CardMovementStatus @default(UNMATCHED)
+  rawRow          Json?
+  createdAt       DateTime           @default(now())
+
+  batch   CardImportBatch       @relation(fields: [batchId], references: [id])
+  matches ReconciliationMatch[]
+
+  @@map("card_movements")
+}
+
+model ReconciliationMatch {
+  id             String      @id @default(uuid())
+  cardMovementId String
+  invoiceId      String?
+  odooInvoiceId  Int?
+  matchScore     Decimal     @db.Decimal(5, 4)
+  scoreBreakdown Json
+  matchType      MatchType
+  status         MatchStatus @default(SUGGESTED)
+  confirmedById  String?
+  confirmedAt    DateTime?
+  rejectionReason String?
+  vendorId       String?
+  businessLineId String?
+  projectId      String?
+  zoneId         String?
+  createdAt      DateTime    @default(now())
+
+  cardMovement CardMovement  @relation(fields: [cardMovementId], references: [id])
+  invoice      Invoice?      @relation(fields: [invoiceId], references: [id])
+  confirmedBy  User?         @relation(fields: [confirmedById], references: [id])
+  vendor       Vendor?       @relation(fields: [vendorId], references: [id])
+  businessLine BusinessLine? @relation(fields: [businessLineId], references: [id])
+  project      Project?      @relation(fields: [projectId], references: [id])
+  zone         Zone?         @relation(fields: [zoneId], references: [id])
+
+  @@map("reconciliation_matches")
+}
