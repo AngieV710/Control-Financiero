@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 
 const NAV = [
   { section: 'PRINCIPAL' },
@@ -52,15 +53,26 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <aside className="w-56 min-w-56 bg-[#0D1117] flex flex-col overflow-y-auto">
         {/* Logo */}
         <div className="flex items-center gap-2.5 px-4 py-5 border-b border-white/8">
-          <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-base flex-shrink-0">💼</div>
-          <div>
-            <div className="text-white font-bold text-sm leading-tight">FacturaERP</div>
-            <div className="text-white/35 text-[10px]">Control Financiero</div>
-          </div>
+          <Image
+  src="/logo-novisys.png"
+  alt="NOVISYS"
+  width={40}
+  height={40}
+  className="flex-shrink-0"
+/>
+
+<div>
+  <div className="text-white font-bold text-sm leading-tight">
+    NOVISYS
+  </div>
+  <div className="text-white/50 text-[10px]">
+    Smart Systems. Better Business.
+  </div>
+</div>
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 py-2">
+        <nav className="flex-1 py-2" role="navigation" aria-label="Main navigation">
           {NAV.map((item, i) => {
             if ('section' in item) {
               return (
@@ -72,7 +84,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href));
             return (
               <Link key={item.id} href={item.href}
-                className={`sidebar-item ${isActive ? 'active' : ''}`}>
+                className={`sidebar-item ${isActive ? 'active' : ''}`}
+                aria-current={isActive ? 'page' : undefined}>
                 <span className="text-base">{item.icon}</span>
                 <span className="text-[13px]">{item.label}</span>
               </Link>
@@ -87,10 +100,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               {user.name[0]}
             </div>
             <div className="flex-1 min-w-0">
-              <div className="text-white text-xs font-medium truncate">{user.name}</div>
+            <div className="text-white text-xs font-medium truncate">{user.name}</div>
               <div className="text-white/40 text-[10px] truncate">{user.role}</div>
             </div>
-            <button onClick={handleLogout} className="text-white/30 hover:text-white/70 text-sm transition-colors" title="Cerrar sesión">
+            <button onClick={handleLogout} className="text-white/50 hover:text-white text-sm transition-colors" title="Cerrar sesión" aria-label="Sign out">
               ⬅
             </button>
           </div>

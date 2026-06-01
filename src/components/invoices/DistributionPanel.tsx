@@ -221,7 +221,7 @@ export function DistributionPanel({
         pctOk ? 'bg-slate-900' : isOver ? 'bg-red-900' : 'bg-slate-900'
       }`}>
         <div>
-          <div className="text-[10px] text-white/40 uppercase font-bold mb-0.5">Total distribuido</div>
+          <div className="text-[10px] text-white/60 uppercase font-bold mb-0.5">Total distribuido</div>
           <div className="text-2xl font-bold font-mono text-white">{totalPct.toFixed(2)}%</div>
         </div>
         <div className="flex-1">

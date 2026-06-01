@@ -1,12 +1,15 @@
 // src/components/ui/index.tsx
 'use client';
 import { ReactNode, useState } from 'react';
-
+import { FileText, CheckCircle, Clock, BarChart3 } from 'lucide-react';
 // ── Page shell ───────────────────────────────────────────────
 export function PageHeader({
+  
   title, subtitle, actions,
 }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
+
+    
     <div className="flex items-start justify-between mb-6">
       <div>
         <h1 className="text-xl font-bold text-slate-900 tracking-tight">{title}</h1>
@@ -18,7 +21,13 @@ export function PageHeader({
 }
 
 export function PageShell({ children }: { children: ReactNode }) {
-  return <div className="p-6 max-w-screen-xl mx-auto">{children}</div>;
+  return (
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top_right,rgba(0,200,255,0.12),transparent_30%),radial-gradient(circle_at_top_left,rgba(37,99,235,0.08),transparent_25%),linear-gradient(135deg,#F8FAFC_0%,#EDF2F7_100%)]">
+      <div className="p-6 max-w-screen-xl mx-auto">
+        {children}
+      </div>
+    </div>
+  );
 }
 
 // ── KPI Card ─────────────────────────────────────────────────
@@ -37,11 +46,14 @@ export function KpiCard({
   icon: string; value: string | number; label: string;
   delta?: string; deltaUp?: boolean;
 }) {
-  const c = kpiColors[color];
+  const c = kpiColors[color as keyof typeof kpiColors] ?? kpiColors.blue;
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-5 relative overflow-hidden">
-      <div className={`absolute top-0 left-0 right-0 h-0.5 ${c.bar}`} />
-      <div className={`w-9 h-9 ${c.icon} rounded-lg flex items-center justify-center text-lg mb-3`}>{icon}</div>
+<div className="group relative overflow-hidden rounded-2xl border border-slate-200/70 bg-white p-6 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-xl">
+  <div className="absolute -right-10 -top-10 h-28 w-28 rounded-full bg-blue-500/10 blur-3xl" />
+<div className={`absolute top-0 left-0 right-0 h-1 ${c.bar}`} />
+      <div className={`w-12 h-12 ${c.icon} rounded-xl flex items-center justify-center mb-4`}>
+  {icon}
+</div>
       <div className="text-2xl font-bold text-slate-900 tracking-tight">{value}</div>
       <div className="text-sm text-slate-500 mt-0.5">{label}</div>
       {delta && (
@@ -97,8 +109,9 @@ export function MatchBadge({ type, score }: { type: string; score: number }) {
 // ── Loading spinner ──────────────────────────────────────────
 export function Spinner({ text = 'Cargando...' }: { text?: string }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-16 text-slate-400 text-sm">
-      <span className="animate-spin text-lg">⏳</span> {text}
+    <div className="flex items-center justify-center gap-3 py-16 text-slate-500 text-sm">
+      <div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-[#1E88FF]" />
+      <span>{text}</span>
     </div>
   );
 }
@@ -108,11 +121,26 @@ export function EmptyState({ icon, title, subtitle, action }: {
   icon?: string; title: string; subtitle?: string; action?: ReactNode
 }) {
   return (
-    <div className="text-center py-16">
-      {icon && <div className="text-4xl mb-3">{icon}</div>}
-      <div className="font-semibold text-slate-700 text-base">{title}</div>
-      {subtitle && <div className="text-slate-400 text-sm mt-1">{subtitle}</div>}
-      {action && <div className="mt-4">{action}</div>}
+    <div className="flex flex-col items-center justify-center py-16">
+      <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500/10 to-cyan-500/10">
+        <FileText className="h-8 w-8 text-blue-600" />
+      </div>
+
+      <h3 className="text-base font-semibold text-slate-800">
+        {title}
+      </h3>
+
+      {subtitle && (
+        <p className="mt-1 text-sm text-slate-500">
+          {subtitle}
+        </p>
+      )}
+
+      {action && (
+        <div className="mt-5">
+          {action}
+        </div>
+      )}
     </div>
   );
 }
@@ -141,7 +169,7 @@ export function Modal({ open, onClose, title, children, footer }: {
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
           <h2 className="font-bold text-slate-900 text-base">{title}</h2>
-          <button onClick={onClose} className="btn btn-ghost btn-sm">✕</button>
+          <button onClick={onClose} className="btn btn-ghost btn-sm" aria-label="Close dialog">✕</button>
         </div>
         <div className="flex-1 overflow-y-auto p-6">{children}</div>
         {footer && <div className="px-6 py-4 border-t border-slate-100 bg-slate-50 rounded-b-2xl flex justify-end gap-2">{footer}</div>}
