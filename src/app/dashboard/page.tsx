@@ -4,6 +4,24 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { PageShell, PageHeader, KpiCard, BarChart, StatusBadge, Spinner, fmt } from '@/components/ui';
 
+// Icon wrapper component for premium appearance
+function IconBox({ color, children }: { color: 'navy' | 'blue' | 'cyan' | 'emerald' | 'amber' | 'purple'; children: React.ReactNode }) {
+  const colorMap = {
+    navy: 'bg-gradient-to-br from-slate-900 to-slate-800',
+    blue: 'bg-gradient-to-br from-blue-600 to-blue-700',
+    cyan: 'bg-gradient-to-br from-cyan-500 to-cyan-600',
+    emerald: 'bg-gradient-to-br from-emerald-600 to-emerald-700',
+    amber: 'bg-gradient-to-br from-amber-500 to-amber-600',
+    purple: 'bg-gradient-to-br from-purple-600 to-purple-700',
+  };
+
+  return (
+    <div className={`w-10 h-10 ${colorMap[color]} rounded-lg flex items-center justify-center text-white text-lg font-semibold`}>
+      {children}
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const [data, setData] = useState<any>(null);
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -40,85 +58,123 @@ export default function DashboardPage() {
       />
 
       {/* KPIs */}
-      <div className="grid grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-4 gap-4 mb-8">
         <KpiCard
-          color="blue" icon="🧾"
+          color="blue" icon={<IconBox color="blue">📋</IconBox>}
           value={`₡${((summary.totalAmount ?? 0) / 1000000).toFixed(1)}M`}
-          label="Total Facturas (mes)" delta="+12.4% vs mes anterior" deltaUp
+          label="Total Facturas" delta="+12.4% vs mes anterior" deltaUp
         />
         <KpiCard
-          color="green" icon="✅"
+          color="emerald" icon={<IconBox color="emerald">✓</IconBox>}
           value={summary.totalInvoices ?? 0}
-          label="Facturas registradas" delta="Este mes" deltaUp
+          label="Facturas Registradas" delta="Este mes" deltaUp
         />
         <KpiCard
-          color="yellow" icon="⏳"
+          color="amber" icon={<IconBox color="amber">⏱</IconBox>}
           value={summary.pendingApproval ?? 0}
-          label="Pendientes aprobación"
+          label="Pendientes Aprobación"
           delta={summary.pendingApproval > 0 ? 'Requieren atención' : 'Al día'}
           deltaUp={summary.pendingApproval === 0}
         />
         <KpiCard
-          color="purple" icon="📊"
-          value="100%" label="Distribución analítica" delta="Todas conciliadas" deltaUp
+          color="purple" icon={<IconBox color="purple">∑</IconBox>}
+          value="100%" label="Distribución Analítica" delta="Todas conciliadas" deltaUp
         />
       </div>
 
-      {/* Charts row */}
-      <div className="grid grid-cols-2 gap-5 mb-5">
-        <div className="card">
-          <div className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-4">Gastos por Proyecto</div>
-          {byProject.length > 0 ? (
-            <BarChart
-              data={byProject.map((p: any) => ({ label: p.name, value: p.amount, pct: p.pct }))}
-              color="#2563EB"
-            />
-          ) : (
-            <div className="text-sm text-slate-400 py-4 text-center">Sin datos para este período</div>
-          )}
-        </div>
-        <div className="card">
-          <div className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-4">Top Proveedores</div>
-          {topSuppliers.length > 0 ? (
-            <BarChart
-              data={topSuppliers.map((s: any) => ({ label: s.name, value: s.amount, pct: s.pct }))}
-              color="#7C3AED"
-            />
-          ) : (
-            <div className="text-sm text-slate-400 py-4 text-center">Sin datos para este período</div>
-          )}
-        </div>
-      </div>
+      {/* Charts section */}
+      <div className="space-y-5">
+        {/* Row 1: Projects & Suppliers */}
+        <div className="grid grid-cols-2 gap-5">
+          <div className="card bg-gradient-to-br from-white to-slate-50/50">
+            <div className="flex items-center gap-2 mb-6">
+              <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
+              <h3 className="text-sm font-semibold text-slate-900">Gastos por Proyecto</h3>
+            </div>
+            {byProject.length > 0 ? (
+              <BarChart
+                data={byProject.map((p: any) => ({ label: p.name, value: p.amount, pct: p.pct }))}
+                color="#2563EB"
+              />
+            ) : (
+              <div className="flex items-center justify-center py-12 text-slate-400">
+                <div className="text-center">
+                  <div className="text-4xl mb-2">—</div>
+                  <p className="text-sm">Sin datos para este período</p>
+                </div>
+              </div>
+            )}
+          </div>
 
-      <div className="grid grid-cols-2 gap-5 mb-5">
-        <div className="card">
-          <div className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-4">Gastos por Vendedor</div>
-          {byVendor.length > 0 ? (
-            <BarChart
-              data={byVendor.map((v: any) => ({ label: v.name, value: v.amount, pct: Math.round(v.amount / Math.max(...byVendor.map((x: any) => x.amount)) * 100) }))}
-              color="#059669"
-            />
-          ) : (
-            <div className="text-sm text-slate-400 py-4 text-center">Sin datos para este período</div>
-          )}
+          <div className="card bg-gradient-to-br from-white to-slate-50/50">
+            <div className="flex items-center gap-2 mb-6">
+              <div className="w-2 h-2 bg-purple-600 rounded-full"></div>
+              <h3 className="text-sm font-semibold text-slate-900">Top Proveedores</h3>
+            </div>
+            {topSuppliers.length > 0 ? (
+              <BarChart
+                data={topSuppliers.map((s: any) => ({ label: s.name, value: s.amount, pct: s.pct }))}
+                color="#7C3AED"
+              />
+            ) : (
+              <div className="flex items-center justify-center py-12 text-slate-400">
+                <div className="text-center">
+                  <div className="text-4xl mb-2">—</div>
+                  <p className="text-sm">Sin datos para este período</p>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-        <div className="card">
-          <div className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-4">Gastos por Zona</div>
-          {byZone.length > 0 ? (
-            <BarChart
-              data={byZone.map((z: any) => ({ label: z.name, value: z.amount, pct: Math.round(z.amount / Math.max(...byZone.map((x: any) => x.amount)) * 100) }))}
-              color="#D97706"
-            />
-          ) : (
-            <div className="text-sm text-slate-400 py-4 text-center">Sin datos para este período</div>
-          )}
+
+        {/* Row 2: Vendors & Zones */}
+        <div className="grid grid-cols-2 gap-5">
+          <div className="card bg-gradient-to-br from-white to-slate-50/50">
+            <div className="flex items-center gap-2 mb-6">
+              <div className="w-2 h-2 bg-emerald-600 rounded-full"></div>
+              <h3 className="text-sm font-semibold text-slate-900">Gastos por Vendedor</h3>
+            </div>
+            {byVendor.length > 0 ? (
+              <BarChart
+                data={byVendor.map((v: any) => ({ label: v.name, value: v.amount, pct: Math.round(v.amount / Math.max(...byVendor.map((x: any) => x.amount)) * 100) }))}
+                color="#059669"
+              />
+            ) : (
+              <div className="flex items-center justify-center py-12 text-slate-400">
+                <div className="text-center">
+                  <div className="text-4xl mb-2">—</div>
+                  <p className="text-sm">Sin datos para este período</p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="card bg-gradient-to-br from-white to-slate-50/50">
+            <div className="flex items-center gap-2 mb-6">
+              <div className="w-2 h-2 bg-amber-600 rounded-full"></div>
+              <h3 className="text-sm font-semibold text-slate-900">Gastos por Zona</h3>
+            </div>
+            {byZone.length > 0 ? (
+              <BarChart
+                data={byZone.map((z: any) => ({ label: z.name, value: z.amount, pct: Math.round(z.amount / Math.max(...byZone.map((x: any) => x.amount)) * 100) }))}
+                color="#D97706"
+              />
+            ) : (
+              <div className="flex items-center justify-center py-12 text-slate-400">
+                <div className="text-center">
+                  <div className="text-4xl mb-2">—</div>
+                  <p className="text-sm">Sin datos para este período</p>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
       {/* Recent invoices */}
-      <div className="table-wrap">
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100">
-          <span className="font-semibold text-slate-800 text-sm">Facturas Recientes</span>
+      <div className="table-wrap mt-8 bg-gradient-to-br from-white to-slate-50/50">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+          <span className="font-semibold text-slate-900 text-sm">Facturas Recientes</span>
           <Link href="/dashboard/invoices" className="btn btn-ghost btn-sm">Ver todas →</Link>
         </div>
         <table className="w-full">
@@ -131,8 +187,13 @@ export default function DashboardPage() {
           </thead>
           <tbody>
             {invoices.length === 0 ? (
-              <tr><td colSpan={7} className="text-center py-10 text-slate-400 text-sm">
-                Sin facturas aún. <Link href="/dashboard/invoices/new" className="text-blue-600 hover:underline">Registrar primera factura</Link>
+              <tr><td colSpan={7} className="px-6 py-12 text-center">
+                <div className="inline-flex flex-col items-center">
+                  <div className="text-5xl mb-3 text-slate-300">📭</div>
+                  <p className="text-slate-600 font-medium mb-1">Sin facturas aún</p>
+                  <p className="text-slate-400 text-sm mb-4">Comience registrando su primera factura</p>
+                  <Link href="/dashboard/invoices/new" className="btn btn-primary btn-sm">Registrar Factura</Link>
+                </div>
               </td></tr>
             ) : invoices.map((inv: any) => (
               <tr key={inv.id} className="table-row">

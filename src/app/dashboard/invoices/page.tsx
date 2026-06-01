@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PageShell, PageHeader, StatusBadge, Spinner, EmptyState, Alert, fmt } from '@/components/ui';
-
+import { Search, FileText, Send, BookOpen, Loader2, Plus, Download } from 'lucide-react';
 const STATUSES = [
   { value: '', label: 'Todas' },
   { value: 'DRAFT', label: 'Borrador' },
@@ -88,9 +88,15 @@ export default function InvoicesPage() {
         subtitle={`${total} facturas registradas`}
         actions={
           <div className="flex gap-2">
-            <button className="btn btn-secondary btn-sm">⬇ Exportar Excel</button>
-            <Link href="/dashboard/invoices/new" className="btn btn-primary">+ Nueva Factura</Link>
-          </div>
+            <button className="btn btn-secondary btn-sm">
+  <Download className="h-4 w-4" />
+  Exportar Excel
+</button>
+
+<Link href="/dashboard/invoices/new" className="btn btn-primary">
+  <Plus className="h-4 w-4" />
+  Nueva Factura
+</Link>  </div>
         }
       />
 
@@ -104,7 +110,7 @@ export default function InvoicesPage() {
           <div className="form-group flex-1 min-w-52">
             <label className="form-label">Buscar</label>
             <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 className="form-input pl-8"
                 placeholder="Número, proveedor…"
@@ -160,7 +166,7 @@ export default function InvoicesPage() {
           <Spinner />
         ) : invoices.length === 0 ? (
           <EmptyState
-            icon="🧾"
+            icon=""
             title="No hay facturas"
             subtitle={search ? 'Sin resultados para esta búsqueda' : 'Registre la primera factura para comenzar'}
             action={<Link href="/dashboard/invoices/new" className="btn btn-primary">+ Nueva Factura</Link>}
@@ -226,7 +232,12 @@ export default function InvoicesPage() {
                               onClick={() => changeStatus(inv.id, 'submit')}
                               disabled={actionLoading === inv.id}
                             >
-                              {actionLoading === inv.id ? '⏳' : '📤'} Enviar
+                              {actionLoading === inv.id ? (
+  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+) : (
+  <Send className="h-3.5 w-3.5" />
+)}
+Enviar
                             </button>
                           )}
                           {inv.status === 'PENDING_APPROVAL' && (
@@ -253,7 +264,8 @@ export default function InvoicesPage() {
                               onClick={() => changeStatus(inv.id, 'post')}
                               disabled={actionLoading === inv.id}
                             >
-                              📒 Contabilizar
+                              <BookOpen className="h-3.5 w-3.5" />
+Contabilizar
                             </button>
                           )}
                         </div>
